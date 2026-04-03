@@ -3,7 +3,7 @@
 	url = https://github.com/jsphuebner/libopencm3
 [submodule "libopeninv"]
 	path = libopeninv
-	url = https://github.com/jsphuebner/libopeninv.git
+	url = https://github.com/Purplemeanie/libopeninv.git
 [submodule "libBDC668"]
 	path = libBDC668
 	url = https://github.com/Purplemeanie/libBDC668.git
