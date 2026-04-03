@@ -1,0 +1,24 @@
+@startmindmap
+* ZombieVerter\nSoftware\nOverview
+** Timers
+*** Ms1
+*** MS10
+**** Calculate new torque\nand direction
+**** Main operating mode SM
+*** MS100
+**** CPU Load Calcs
+**** Calculate SOC
+**** Cruise Control
+**** Run Inveter Task100Ms
+**** Run Vehicle Task100Ms
+**** Run Charger Task100Ms
+**** Run BMS Task100Ms
+**** Run DCDC Task100Ms
+**** Run Shifter Task100Ms
+**** Run Heater Task100Ms
+**** Get varisous Temps, Voltages etc
+**** Fan Control
+*** MS200
+**** Run the Vehicle Task200Ms
+**** Do charging stuff\nand charging mode \n changes
+@endmindmap

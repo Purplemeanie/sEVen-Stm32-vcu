@@ -6,7 +6,10 @@
             "type": "shell",
             "command": "make",
             "options": {
-                "cwd": "${workspaceRoot}"
+                "cwd": "${workspaceRoot}",
+                "env": {
+                    "PATH": "/Applications/ArmGNUToolchain/15.2.rel1/arm-none-eabi/bin:$PATH"
+                }
             },
             "group": "build",
             "presentation": {
@@ -26,7 +29,10 @@
             "type": "shell",
             "command": "make",
             "options": {
-                "cwd": "${workspaceRoot}"
+                "cwd": "${workspaceRoot}",
+                "env": {
+                    "PATH": "/Applications/ArmGNUToolchain/15.2.rel1/arm-none-eabi/bin:$PATH"
+                }
             },
             "group": {
                 "kind": "build",
@@ -50,7 +56,10 @@
             "type": "shell",
             "command": "make",
             "options": {
-                "cwd": "${workspaceRoot}"
+                "cwd": "${workspaceRoot}",
+                "env": {
+                    "PATH": "/Applications/ArmGNUToolchain/15.2.rel1/arm-none-eabi/bin:$PATH"
+                }
             },
             "group": "build",
             "presentation": {

@@ -1,0 +1,107 @@
+@startuml
+
+scale 100 as 100 pixels
+hide time-axis
+skinparam backgroundColor white
+
+<style>
+timingDiagram {
+  constraintArrow {
+    LineThickness 2
+    LineColor #lightgray
+  }
+  .analog {
+    LineThickness 3
+  }
+  .blue {
+    LineColor blue
+    LineThickness 5
+  }
+}
+</style>
+
+title "ZombieVerter Timing Diagram - Precharge Fail (not to scale)"
+footer 2026-03
+caption "\nThis diagram illustrates the timing of ZombieVerter input and output signals leading to the precharge timeout ocurring and the system failing to start.\nThis example shows UDC rising but failing to reach UDCmin. The user deactivates T15.\nOther scenarios such as a contactor failing to close may also cause this flow.\n"
+
+rectangle "OpMode" as OM
+concise "Torque Demand" as TQ
+binary "T15" as T15
+binary "Throttle Position" as THROTTLE
+binary "Start" as START
+binary "Contactor Power" as CP
+binary "NegativeCON" as NEG
+binary "PositiveCON" as POS
+binary "PrechargeCON" as PCH
+binary "Inverter Power" as INV
+binary "UDC Voltage" as UDC <<analog>>
+
+OM is MOD_OFF #LightGray
+T15 is {low,high}
+START is low
+THROTTLE is {low,high}
+CP is high
+INV is low
+NEG is low
+POS is low
+PCH is low
+TQ is ZERO
+
+@50 as :precharge
+@300 as :precharge_high
+@1000 as :precharge_fail
+
+' Start 
+@0
+UDC is 0
+
+@10
+T15 is high
+
+@:precharge-20
+THROTTLE is low
+
+@:precharge-10
+START is high
+START --[#gray]> OM@+10
+T15 --[#gray]> OM@+10
+
+@:precharge
+OM is MOD_PRECHARGE #LightBlue
+NEG is high
+PCH@50 <-[#blue]> @+250 : {250ms}
+
+@:precharge+10
+START is low
+THROTTLE is {low,high}
+
+@:precharge_high
+PCH is high
+UDC is {low,high}
+PCH --[#gray]> UDC
+note bottom of UDC : UDC does not reach UDCmin within precharge timeout
+
+highlight :precharge_high to :precharge_fail #Lavender;line:DimGray : Precharge timeout (5 seconds)
+
+@:precharge_fail-5
+
+@:precharge_fail
+OM is MOD_PCHFAIL #RED
+PCH is low
+
+@+200
+UDC is 0
+
+@+50
+T15 is low
+OM is MOD_OFF
+INV is low
+POS is low
+NEG is low
+
+T15 --[#gray]> OM
+
+@+100
+INV is low
+THROTTLE is {low,high}
+@enduml

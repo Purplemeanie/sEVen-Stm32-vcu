@@ -1,0 +1,86 @@
+@startuml
+
+scale 100 as 200 pixels
+hide time-axis
+skinparam backgroundColor white
+
+<style>
+timingDiagram {
+  constraintArrow {
+    LineThickness 2
+    LineColor #lightgray
+  }
+  .analog {
+    LineThickness 3
+  }
+  .blue {
+    LineColor blue
+    LineThickness 5
+  }
+}
+</style>
+
+title "ZombieVerter Timing Diagram - RUN ->Stop (not to scale)"
+footer 2026-03
+caption "\nThis diagram illustrates the timing of ZombieVerter input and output signals leading to a normal MOD_OFF state.\nThis example shows T15 going low, allowing the system to enter MOD_OFF successfully.\n"
+
+
+rectangle "OpMode" as OM
+concise "Torque Demand" as TQ
+binary "T15" as T15
+binary "Throttle Position" as THROTTLE
+binary "Start" as START
+binary "Contactor Power" as CP
+binary "NegativeCON" as NEG
+binary "PositiveCON" as POS 
+binary "PrechargeCON" as PCH
+binary "Inverter Power" as INV
+analog "UDC Voltage" as UDC <<analog>>
+
+' Defaults seem to need to go before any time variable definitions
+T15 is high
+INV is high
+NEG is high
+POS is high
+PCH is high
+CP is high
+START is low
+THROTTLE is {low,high}
+OM is MOD_RUN #PaleGreen 
+TQ is "~THROTTLE"
+
+@145 as :t15_off
+@500 as :discharge_time
+@:discharge_time+250 as :contactor_timeout
+ 
+' End of Normal Operation
+@0
+UDC is 250
+
+@:t15_off
+T15 is low
+T15 --[#gray]> OM@+5
+
+@:t15_off+5
+OM is MOD_OFF
+INV is low
+TQ is ZERO
+NEG@150 <-[#blue]> @:contactor_timeout : {2500ms}
+UDC is 250
+
+@:discharge_time
+UDC is 0
+
+highlight 150 to :discharge_time #Lavender;line:DimGrey : Variable Discharge Time
+
+@:contactor_timeout
+NEG is low
+POS is low
+PCH is low
+THROTTLE is low
+note top of NEG : Contactor Timeout
+
+@+10
+THROTTLE is {hidden}
+
+@enduml

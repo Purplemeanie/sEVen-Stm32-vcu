@@ -1,6 +1,7 @@
 /*
  * This file is part of the ZombieVerter project.
  *
+ * Copyright (C) 2024 John Martin <john.martin@purplemeanie.co.uk>
  * Copyright (C) 2024 Tom de Bree <tom@voltinflux.com>
  * Copyright (C) 2010 Johannes Huebner <contact@johanneshuebner.com>
  * Copyright (C) 2010 Edward Cheeseman <cheesemanedward@gmail.com>
@@ -104,10 +105,17 @@
 #include "OutlanderCanHeater.h"
 #include "OutlanderHeartBeat.h"
 
+// # Includes for sEVen Vehicle
+#include "BrusaBDC668_DCDC.h"
+#include "HelixCTi4Inverter.h"
+#include "EmusG1BMS.h"
+#include "sEVen.h"
+
 #define PRECHARGE_TIMEOUT 5  //5s
 
 #define PRINT_JSON 0
 
+#define RELAY_DELAY_BASE 25
 
 extern "C" void __cxa_pure_virtual()
 {
@@ -139,7 +147,7 @@ days=0,
 hours=0, minutes=0, seconds=0,
 alarm=0;			// != 0 when alarm is pending
 
-static uint16_t rlyDly=25;
+static uint16_t rlyDly=RELAY_DELAY_BASE;
 
 // Instantiate Classes
 static BMW_E31 e31Vehicle;
@@ -194,6 +202,14 @@ static Can_OBD2 canOBD2;
 static Shifter shifterNone;
 static RearOutlanderInverter rearoutlanderInv;
 static LinBus* lin;
+
+// Instantiate sEVen Vehicle
+static TDCDC TDCDCnone;
+static sEVen sevenVehicle;
+static BDC668 TDCDC_BDC668;
+static EmusG1_BMS BMSEmusG1;
+static HelixCTi4Inverter InverterCTi4;
+static TDCDC* selectedTDCDC = &TDCDCnone;
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 static void Ms200Task(void)
@@ -367,6 +383,7 @@ static void Ms100Task(void)
     int opmode = Param::GetInt(Param::opmode);
     utils::SelectDirection(selectedVehicle, selectedShifter);
 
+    // SEVEN TODO: I'm going to get SOC from EMUS BMS
     if(Param::GetInt(Param::ShuntType) != 0)//Do not do any SOC calcs
     {
         utils::CalcSOC();
@@ -382,8 +399,13 @@ static void Ms100Task(void)
     selectedCharger->Task100Ms();
     selectedBMS->Task100Ms();
     selectedDCDC->Task100Ms();
+    selectedTDCDC->Task100Ms();
     selectedShifter->Task100Ms();
     selectedHeater->Task100Ms();
+
+    // if (Param::GetInt(Param::ShuntType) == 4)
+    //    selectedShunt->Task100Ms();
+
     canMap->SendAll();
 
     if(OutlanderCAN == true)
@@ -417,7 +439,9 @@ static void Ms100Task(void)
 
     Param::SetInt(Param::T15Stat, selectedVehicle->Ready());
 
-    int32_t IsaTemp=ISA::Temperature;
+    int32_t IsaTemp = 0;
+    if (Param::GetInt(Param::ShuntType) == 1)  IsaTemp=ISA::Temperature;//select isa shunt
+
     Param::SetInt(Param::tmpaux,IsaTemp);
 
     if(targetChgint == ChargeInterfaces::i3LIM || targetChgint == ChargeInterfaces::Foccci || chargeModeDC) selectedChargeInt->Task100Ms();// send the 100ms task request for the lim all the time and for others if in DC charge mode
@@ -511,6 +535,8 @@ static void Ms10Task(void)
 
     selectedChargeInt->Task10Ms();
 
+    // Shouldn't this be after we've decided on any mode transitions?  
+    // If we switch to modes here, then the charge mode code won't run until the next 10ms tick?
     if (Param::GetInt(Param::opmode) == MOD_RUN) //!!!THROTTLE CODE HERE//
     {
         torquePercent = utils::ProcessThrottle(ABS(previousSpeed)); //run the throttle reading and checks and then generate Potnom
@@ -575,6 +601,7 @@ static void Ms10Task(void)
     selectedVehicle->SetTemperatureGauge(Param::GetFloat(Param::tmphs));
     selectedVehicle->Task10Ms();
     selectedDCDC->Task10Ms();
+    selectedTDCDC->Task10Ms();
     selectedShifter->Task10Ms();
     if(opmode==MOD_CHARGE)
     {
@@ -600,11 +627,11 @@ static void Ms10Task(void)
     case MOD_OFF:
         initbyStart=false;
         initbyCharge=false;
-        DigIo::inv_out.Clear();//inverter power off
+        DigIo::inv_out.Clear(); //inverter power off
         IOMatrix::GetPin(IOMatrix::COOLANTPUMP)->Clear();//Coolant pump off if used
         Param::SetInt(Param::dir, 0); // shift to park/neutral on shutdown regardless of shifter pos
         selectedVehicle->DashOff();
-        StartSig=false;//reset for next time
+        StartSig=false; //reset for next time
 
         if(rlyDly!=0) rlyDly--;//here we are going to pause to allow system shut down before opening HV contactors
         if(rlyDly==0)
@@ -619,16 +646,16 @@ static void Ms10Task(void)
             if ((selectedVehicle->Start() && selectedVehicle->Ready()))
             {
                 StartSig=true;
-                opmode = MOD_PRECHARGE;//proceed to precharge if 1)throttle not pressed , 2)ign on , 3)start signal rx
-                rlyDly=25;//Recharge sequence timer
+                opmode = MOD_PRECHARGE; //proceed to precharge if 1)throttle not pressed , 2)ign on , 3)start signal rx
+                rlyDly=RELAY_DELAY_BASE; //Recharge sequence timer
                 vehicleStartTime = rtc_get_counter_val();
                 initbyStart=true;
             }
         }
         if(chargeMode)
         {
-            opmode = MOD_PRECHARGE;//proceed to precharge if charge requested.
-            rlyDly=25;//Recharge sequence timer
+            opmode = MOD_PRECHARGE; //proceed to precharge if charge requested.
+            rlyDly=RELAY_DELAY_BASE; //Recharge sequence timer
             vehicleStartTime = rtc_get_counter_val();
             initbyCharge=true;
         }
@@ -654,13 +681,15 @@ static void Ms10Task(void)
             {
                 opmode = MOD_RUN;
                 StartSig=false;//reset for next time
-                rlyDly=25;//Recharge sequence timer
+                rlyDly=RELAY_DELAY_BASE * 2;//Recharge sequence timer
                 Param::SetInt(Param::TorqDerate,0);//clear torque derate reason
+                // JM We can turn on the +ve contactor here and use the rlyDly in MOD_RUN to turn off the precharge relay
+                DigIo::dcsw_out.Set();
             }
             else if(chargeMode)
             {
                 opmode = MOD_CHARGE;
-                rlyDly=25;//Recharge sequence timer
+                rlyDly=RELAY_DELAY_BASE;//Recharge sequence timer
                 Param::SetInt(Param::TorqDerate,0);//clear torque derate reason
             }
 
@@ -685,33 +714,35 @@ static void Ms10Task(void)
         break;
 
     case MOD_CHARGE:
-        if(rlyDly!=0) rlyDly--;//here we are going to pause before energising precharge to prevent too many contactors pulling amps at the same time
+        if(rlyDly > 0) rlyDly--;//here we are going to pause before energising precharge to prevent too many contactors pulling amps at the same time
         if(rlyDly==0)
         {
+            DigIo::prec_out.Set();//explicitly turn off precharge relay in a fail condition
             DigIo::dcsw_out.Set();
         }
         ErrorMessage::UnpostAll();
         if(!chargeMode)
         {
             opmode = MOD_OFF;
-            rlyDly=250;//Recharge sequence timer for delayed shutdown
+            rlyDly=RELAY_DELAY_BASE * 10; //Recharge sequence timer for delayed shutdown
         }
         Param::SetInt(Param::opmode, opmode);
         break;
 
     case MOD_RUN:
-        if(rlyDly!=0) rlyDly--;//here we are going to pause before energising precharge to prevent too many contactors pulling amps at the same time
-        if(rlyDly==0)
+        if(rlyDly > 0) rlyDly--;
+        if(rlyDly==RELAY_DELAY_BASE / 2) // Turn on the inverter power 250ms after main +ve contactor
         {
-            DigIo::dcsw_out.Set();
             DigIo::inv_out.Set();//inverter power on
+        }else if(rlyDly==0) { // After another 250ms turn off the precharge relay
+            DigIo::prec_out.Clear();//turn off precharge relay
         }
         Param::SetInt(Param::opmode, MOD_RUN);
         ErrorMessage::UnpostAll();
-        if(!selectedVehicle->Ready())
+        if(!selectedVehicle->Ready() || selectedVehicle->Start())
         {
             opmode = MOD_OFF;
-            rlyDly=250;//Recharge sequence timer for delayed shutdown
+            rlyDly=250; // RELAY_DELAY_BASE * 10; //Recharge sequence timer for delayed shutdown
         }
         Param::SetInt(Param::opmode, opmode);
         break;
@@ -732,6 +763,7 @@ static void Ms1Task(void)
     selectedChargeInt->Task1Ms();
     selectedShifter->Task1Ms();
     selectedDCDC->Task1Ms();
+    selectedTDCDC->Task1Ms();
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -769,6 +801,9 @@ static void UpdateInv()
         selectedInverter = &rearoutlanderInv;
         OutlanderCAN = true;
         break;
+    case InvModes::HelixCTi4:
+        selectedInverter = &InverterCTi4;
+        break;
     }
     //This will call SetCanFilters() via the Clear Callback
     canInterface[0]->ClearUserMessages();
@@ -804,6 +839,9 @@ static void UpdateVehicle()
         break;
     case vehicles::Classic:
         selectedVehicle = &classVehicle;
+        break;
+    case vehicles::vSEVEN:
+        selectedVehicle = &sevenVehicle;
         break;
     }
     //This will call SetCanFilters() via the Clear Callback
@@ -948,6 +986,32 @@ static void UpdateDCDC()
     canInterface[1]->ClearUserMessages();
 }
 
+static void UpdateTDCDC()
+{
+    selectedTDCDC->DeInit();
+
+    switch (Param::GetInt(Param::TDCDC_Type))
+    {
+    // case TDCDCModes::NoTDCDC:
+    case 0:
+        selectedTDCDC = &TDCDCnone;
+        break;
+
+    // case TDCDCModes::BDC668_TDCDC:
+    case 1:
+        selectedTDCDC = &TDCDC_BDC668;
+        break;
+
+    default:
+        // Default to no DCDC
+        selectedTDCDC = &TDCDCnone;
+        break;
+    }
+    //This will call SetCanFilters() via the Clear Callback
+    canInterface[0]->ClearUserMessages();
+    canInterface[1]->ClearUserMessages();
+}
+
 
 static void UpdateShifter()
 {
@@ -997,6 +1061,7 @@ static void SetCanFilters()
     CanHardware* bms_can = canInterface[Param::GetInt(Param::BMSCan)];
     CanHardware* obd2_can = canInterface[Param::GetInt(Param::OBD2Can)];
     CanHardware* dcdc_can = canInterface[Param::GetInt(Param::DCDCCan)];
+    CanHardware* tdcdc_can = canInterface[Param::GetInt(Param::TDCDCCan)];
     CanHardware* heater_can = canInterface[Param::GetInt(Param::HeaterCan)];
 
     selectedInverter->SetCanInterface(inverter_can);
@@ -1005,13 +1070,15 @@ static void SetCanFilters()
     selectedChargeInt->SetCanInterface(lim_can);
     selectedBMS->SetCanInterface(bms_can);
     selectedDCDC->SetCanInterface(dcdc_can);
+    selectedTDCDC->SetCanInterface(tdcdc_can);
     selectedShifter->SetCanInterface(vehicle_can);
     canOBD2.SetCanInterface(obd2_can);
     selectedHeater->SetCanInterface(heater_can);
 
     if (Param::GetInt(Param::ShuntType) == 1)  ISA::RegisterCanMessages(shunt_can);//select isa shunt
-    if (Param::GetInt(Param::ShuntType) == 2)  SBOX::RegisterCanMessages(shunt_can);//select bmw sbox
-    if (Param::GetInt(Param::ShuntType) == 3)  VWBOX::RegisterCanMessages(shunt_can);//select vw sbox
+    else if (Param::GetInt(Param::ShuntType) == 2)  SBOX::RegisterCanMessages(shunt_can);//select bmw sbox
+    else if (Param::GetInt(Param::ShuntType) == 3)  VWBOX::RegisterCanMessages(shunt_can);//select vw sbox
+    //This will be for ISAPlus... else if (Param::GetInt(Param::ShuntType) == 4)  BDC668_TDCDC->RegisterCanMessages(shunt_can);//select vw sbox
 
     canInterface[1]->RegisterUserMessage(0x601); //CanSDO
     canInterface[0]->RegisterUserMessage(0x601); //CanSDO
@@ -1043,6 +1110,9 @@ void Param::Change(Param::PARAM_NUM paramNum)
         break;
     case Param::DCdc_Type:
         UpdateDCDC();
+        break;
+    case Param::TDCDC_Type:
+        UpdateTDCDC();
         break;
     case Param::GearLvr:
         UpdateShifter();
@@ -1146,14 +1216,16 @@ static bool CanCallback(uint32_t id, uint32_t data[2], uint8_t dlc) //This is wh
 
     default:
         if (Param::GetInt(Param::ShuntType) == 1)  ISA::DecodeCAN(id, data);
-        if (Param::GetInt(Param::ShuntType) == 2)  SBOX::DecodeCAN(id, data);
-        if (Param::GetInt(Param::ShuntType) == 3)  VWBOX::DecodeCAN(id, data);
+        else if (Param::GetInt(Param::ShuntType) == 2)  SBOX::DecodeCAN(id, data);
+        else if (Param::GetInt(Param::ShuntType) == 3)  VWBOX::DecodeCAN(id, data);
+        // this will be for ISAPlus... else if (Param::GetInt(Param::ShuntType) == 4)  BDC668_DCDC.DecodeCAN(id, data);
         selectedInverter->DecodeCAN(id, data);
         selectedVehicle->DecodeCAN(id, data);
         selectedCharger->DecodeCAN(id, data);
         selectedChargeInt->DecodeCAN(id, data);
         selectedBMS->DecodeCAN(id, (uint8_t*)data);
         selectedDCDC->DecodeCAN(id, (uint8_t*)data);
+        selectedTDCDC->DecodeCAN(id, (uint8_t*)data);
         selectedShifter->DecodeCAN(id,data);
         selectedHeater->DecodeCAN(id, data);
         break;
@@ -1277,6 +1349,7 @@ extern "C" int main(void)
     UpdateBMS();
     UpdateHeater();
     UpdateDCDC();
+    UpdateTDCDC();
     UpdateShifter();
 
     Stm32Scheduler s(TIM4); //We never exit main so it's ok to put it on stack

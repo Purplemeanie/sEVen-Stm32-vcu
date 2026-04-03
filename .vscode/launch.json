@@ -1,0 +1,44 @@
+{
+	"version": "0.2.0",
+	"configurations": [
+		{
+			"name": "Launch (Build, Flash and Attach)",
+			"type": "cortex-debug",
+			"request": "launch",
+			"servertype": "openocd",
+			"cwd": "${workspaceFolder}",
+			"executable": "${workspaceFolder}/stm32_vcu",
+			"device": "STM32F107VC",
+			"configFiles": [
+				"interface/stlink.cfg",
+				"target/stm32f1x.cfg"
+			],
+			"svdFile": "${workspaceFolder}/STM32F107xx.svd",
+			"preLaunchTask": "Build stm32 VCU",
+			"openOCDLaunchCommands": [
+				"adapter speed 1000"
+			]
+		},
+		{
+			"name": "Attach - make sure elf matches target",
+			"type": "cortex-debug",
+			"request": "attach",
+			"servertype": "openocd",
+			"cwd": "${workspaceFolder}",
+			"executable": "${workspaceFolder}/stm32_vcu",
+			"device": "STM32F107VC",
+			"configFiles": [
+				"interface/stlink.cfg",
+				"target/stm32f1x.cfg"
+			],
+			"svdFile": "${workspaceFolder}/STM32F107xx.svd",
+			// "preLaunchTask": "Build stm32 VCU",
+			"postStartSessionCommands": [
+ 				 "continue"
+			],
+			"openOCDLaunchCommands": [
+				"adapter speed 1000"
+			]
+		}
+	]
+}

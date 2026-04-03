@@ -1,0 +1,53 @@
+' Zombie State Machine
+'     ----> MOD_OFF <-----------
+'    |        |          |      |
+'    |   MOD_PRECHARGE   |      |
+'    |    /   |       \  |      |
+' MOD_CHARGE  |    MOD_PCHFAIL  |
+'             |                 |
+'         MOD_RUN --------------
+
+@startuml
+hide empty description
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+
+skinparam state {
+  FontName Arial
+  FontSize 14
+  BorderColor #5B21B6
+  BackgroundColor #EDE9FE
+  ArrowColor #16A34A
+  StartColor #4C1D95
+  EndColor #4C1D95
+  BorderThickness 2
+  RoundCorner 20
+}
+
+' PurpleMeanie themed states
+state MOD_OFF        #DDD6FE
+state MOD_PRECHARGE  #C4B5FD
+state MOD_RUN        #A78BFA
+state MOD_CHARGE     #BBF7D0
+
+' Fault state highlighted
+state MOD_PCHFAIL #FCA5A5 {
+}
+MOD_PCHFAIL : **FAULT**
+MOD_PCHFAIL : Precharge timeout
+
+[*] --> MOD_OFF
+
+MOD_OFF --> MOD_PRECHARGE : (accel pedal in range &&\n start ok &&\n ready) ||\n charge
+
+MOD_PRECHARGE --> MOD_RUN : accel pedal not pressed &&\npost contactor voltage > precharge &&\npost contactor voltage < max
+MOD_PRECHARGE --> MOD_CHARGE : charging mode enabled
+MOD_PRECHARGE --> MOD_OFF : charge mode disabled ||\n vehicle no longer ready
+MOD_PRECHARGE --> MOD_PCHFAIL : precharge timeout
+
+MOD_PCHFAIL --> MOD_OFF : charge mode disabled ||\n vehicle no longer ready
+
+MOD_CHARGE --> MOD_OFF : charge mode disabled
+
+MOD_RUN --> MOD_OFF : vehicle not ready
+@enduml

@@ -19,25 +19,28 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#define VER 2.31.A
-
+// If this VER is a float or greaeter than 10 chars then weird things might happen! JM 2026-01-27
+// Try setting below 3.53 to see if this helps my web issues
+// Probably only affects gauges, plots and logging
+//#define VER "2.07-" BUILD_DM "-A"
+#define VER 2.07-01-30A
 
 /* Entries must be ordered as follows:
    1. Saveable parameters (id != 0)
    2. Temporary parameters (id = 0)
    3. Display values
  */
-//Next param id (increase when adding new parameter!): 139
+//Next param id (increase when adding new parameter!): 149
 /*              category     name         unit       min     max     default id */
 #define PARAM_LIST \
-    PARAM_ENTRY(CAT_SETUP,     Inverter,     INVMODES, 0,      8,      0,      5  ) \
-    PARAM_ENTRY(CAT_SETUP,     Vehicle,      VEHMODES, 0,      8,      0,      6  ) \
+    PARAM_ENTRY(CAT_SETUP,     Inverter,     INVMODES, 0,      9,      0,      5  ) \
+    PARAM_ENTRY(CAT_SETUP,     Vehicle,      VEHMODES, 0,      9,      0,      6  ) \
     PARAM_ENTRY(CAT_SETUP,     GearLvr,      SHIFTERS, 0,      4,      0,      108 ) \
     PARAM_ENTRY(CAT_SETUP,     Transmission, TRNMODES, 0,      1,      0,      78 ) \
-    PARAM_ENTRY(CAT_SETUP,     interface,    CHGINT,    0,     4,      0,      39 ) \
-    PARAM_ENTRY(CAT_SETUP,     chargemodes,  CHGMODS,   0,     6,      0,      37 ) \
-    PARAM_ENTRY(CAT_SETUP,     BMS_Mode,    BMSMODES,  0,      5,      0,      90 ) \
-    PARAM_ENTRY(CAT_SETUP,     ShuntType,   SHNTYPE,   0,      3,      0,      88 ) \
+    PARAM_ENTRY(CAT_SETUP,     interface,    CHGINT,   0,      4,      0,      39 ) \
+    PARAM_ENTRY(CAT_SETUP,     chargemodes,  CHGMODS,  0,      6,      0,      37 ) \
+    PARAM_ENTRY(CAT_SETUP,     BMS_Mode,     BMSMODES, 0,      6,      0,      90 ) \
+    PARAM_ENTRY(CAT_SETUP,     ShuntType,    SHNTYPE,  0,      4,      0,      88 ) \
     PARAM_ENTRY(CAT_SETUP,     InverterCan,  CAN_DEV,  0,      1,      0,      70 ) \
     PARAM_ENTRY(CAT_SETUP,     VehicleCan,   CAN_DEV,  0,      1,      1,      71 ) \
     PARAM_ENTRY(CAT_SETUP,     ShuntCan,     CAN_DEV,  0,      1,      0,      72 ) \
@@ -47,6 +50,7 @@
     PARAM_ENTRY(CAT_SETUP,     OBD2Can,      CAN_DEV,  0,      1,      0,      96 ) \
     PARAM_ENTRY(CAT_SETUP,     CanMapCan,    CAN_DEV,  0,      1,      0,      97 ) \
     PARAM_ENTRY(CAT_SETUP,     DCDCCan,      CAN_DEV,  0,      1,      1,      107 ) \
+    PARAM_ENTRY(CAT_SETUP,     TDCDCCan,     CAN_DEV,  0,      1,      1,      145 ) \
     PARAM_ENTRY(CAT_SETUP,     HeaterCan,    CAN_DEV,  0,      1,      1,      138 ) \
     PARAM_ENTRY(CAT_SETUP,     MotActive,    MotorsAct,0,      3,      0,      129 ) \
     PARAM_ENTRY(CAT_THROTTLE,  potmin,      "dig",     0,      4095,   0,      7  ) \
@@ -100,6 +104,9 @@
     PARAM_ENTRY(CAT_CHARGER,   ConfigFoccci,  ONOFF,     0,      1,      0,     133) \
     PARAM_ENTRY(CAT_DCDC,      DCdc_Type,   DCDCTYPES, 0,      1,      0,      105 ) \
     PARAM_ENTRY(CAT_DCDC,      DCSetPnt,    "V",       9,      15,     14,     106 ) \
+    PARAM_ENTRY(CAT_TDCDC,     TDCDC_Type,   TDCDC_TYPES, 0,      1,      0,      146 ) \
+    PARAM_ENTRY(CAT_TDCDC,     TDCRSetPnt,    "V",       250,      800,     260,     147 ) \
+    PARAM_ENTRY(CAT_TDCDC,     TDCCSetPnt,    "V",       250,      400,     270,     148 ) \
     PARAM_ENTRY(CAT_BMS,       BMS_Timeout,  "sec",    1,      120,    10,     91 ) \
     PARAM_ENTRY(CAT_BMS,       BMS_VminLimit, "V",     0,      10,     3.0,    92 ) \
     PARAM_ENTRY(CAT_BMS,       BMS_VmaxLimit, "V",     0,      10,     4.2,    93 ) \
@@ -159,10 +166,14 @@
     VALUE_ENTRY(udc,           "V",                 2006 ) \
     VALUE_ENTRY(udc2,          "V",                 2007 ) \
     VALUE_ENTRY(udc3,          "V",                 2008 ) \
+    VALUE_ENTRY(udc_LS,        "V",                 2110 ) \
+    VALUE_ENTRY(udc_HS,        "V",                 2111 ) \
     VALUE_ENTRY(deltaV,        "V",                 2009 ) \
     VALUE_ENTRY(INVudc,        "V",                 2010 ) \
     VALUE_ENTRY(power,         "kW",                2011 ) \
     VALUE_ENTRY(idc,           "A",                 2012 ) \
+    VALUE_ENTRY(idc_LS,        "A",                 2112 ) \
+    VALUE_ENTRY(idc_HS,        "A",                 2109 ) \
     VALUE_ENTRY(KWh,           "kwh",               2013 ) \
     VALUE_ENTRY(AMPh,          "Ah",                2014 ) \
     VALUE_ENTRY(SOC,           "%",                 2015 ) \
@@ -244,13 +255,14 @@
     VALUE_ENTRY(powerheater,   "W",                 2098 ) \
     VALUE_ENTRY(VehLockSt,     ONOFF,               2100 ) \
 
-//Next value Id: 2108
+
+//Next value Id: 2113
 
 //Dead params
 /*
     PARAM_ENTRY(CAT_THROTTLE,  bmslimhigh,  "%",       0,      100,    50,     17 ) \
     PARAM_ENTRY(CAT_THROTTLE,  bmslimlow,   "%",      -100,    0,     -1,      18 ) \
-*/
+*/  
 //////////
 
 #define VERSTR STRINGIFY(4=VER)
@@ -260,15 +272,16 @@
                      "18=GS450pump"
 #define APINFUNCS    "0=None, 1=ProxPilot, 2=BrakeVacSensor"
 #define SHIFTERS     "0=None, 1=BMW_F30, 2=JLR_G1, 3=JLR_G2, 4=BMW_E65"
-#define SHNTYPE      "0=None, 1=ISA, 2=SBOX, 3=VAG"
+#define SHNTYPE      "0=None, 1=ISA, 2=SBOX, 3=VAG, 4=ISAPlus"
+#define TDCDC_TYPES  "0=None, 1=BDC668"
 #define DMODES       "0=CLOSED, 1=OPEN, 2=ERROR, 3=INVALID"
 #define POTMODES     "0=SingleChannel, 1=DualChannel"
 #define BTNSWITCH    "0=Button, 1=Switch, 2=CAN"
 #define DIRMODES     "0=Button, 1=Switch, 2=ButtonReversed, 3=SwitchReversed, 4=DefaultForward"
-#define INVMODES     "0=None, 1=Leaf_Gen1, 2=GS450H, 3=UserCAN, 4=OpenI, 5=Prius_Gen3, 6=Outlander, 7=GS300H, 8=RearOutlander"
+#define INVMODES     "0=None, 1=Leaf_Gen1, 2=GS450H, 3=UserCAN, 4=OpenI, 5=Prius_Gen3, 6=Outlander, 7=GS300H, 8=RearOutlander, 9=HelixCTi4"
 #define PLTMODES     "0=Absent, 1=ACStd, 2=ACchg, 3=Error, 4=CCS_Not_Rdy, 5=CCS_Rdy, 6=Static"
-#define VEHMODES     "0=BMW_E46, 1=BMW_E6x+, 2=Classic, 3=None, 5=BMW_E39, 6=VAG, 7=Subaru, 8=BMW_E31"
-#define BMSMODES     "0=Off, 1=SimpBMS, 2=TiDaisychainSingle, 3=TiDaisychainDual, 4=LeafBms, 5=RenaultKangoo33"
+#define VEHMODES     "0=BMW_E46, 1=BMW_E6x+, 2=Classic, 3=None, 5=BMW_E39, 6=VAG, 7=Subaru, 8=BMW_E31, 9=sEVen"
+#define BMSMODES     "0=Off, 1=SimpBMS, 2=TiDaisychainSingle, 3=TiDaisychainDual, 4=LeafBms, 5=RenaultKangoo33, 6=EMUSG1"
 #define OPMODES      "0=Off, 1=Run, 2=Precharge, 3=PchFail, 4=Charge"
 #define DOW          "0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat"
 #define CHGTYPS      "0=Off, 1=AC, 2=DCFC"
@@ -306,6 +319,7 @@
 #define CAT_LEXUS    "Gearbox Control"
 #define CAT_CHARGER  "Charger Control"
 #define CAT_DCDC     "DC-DC Converter"
+#define CAT_TDCDC    "Traction DC-DC Converter"
 #define CAT_SHUNT    "ISA Shunt Control"
 #define CAT_IOPINS   "General Purpose I/O"
 #define CAT_PWM      "PWM Control"
@@ -326,6 +340,7 @@ enum modes
     MOD_PRECHARGE,
     MOD_PCHFAIL,
     MOD_CHARGE,
+    MOD_SHUTDOWN,
     MOD_LAST
 };
 
@@ -361,7 +376,8 @@ enum InvModes
     Prius_Gen3 = 5,
     Outlander = 6,
     GS300H = 7,
-    RearOutlander = 8
+    RearOutlander = 8,
+    HelixCTi4 = 9
 };
 
 enum ChargeModes
@@ -399,7 +415,8 @@ enum BMSModes
     BMSModeDaisychainSingleBMS = 2,
     BMSModeDaisychainDualBMS = 3,
     BMSModeLeafBMS = 4,
-    BMSRenaultKangoo33BMS = 5
+    BMSRenaultKangoo33BMS = 5,
+    BMSModeEMUSG1 = 6
 };
 
 enum DCDCModes
@@ -409,14 +426,20 @@ enum DCDCModes
 
 };
 
+enum TDCDCModes
+{
+    NoTDCDC = 0,
+    BDC668_TDCDC = 1
+};
+
 enum ShifterModes
 {
     NoShifter = 0,
     BMWF30 = 1,
     JLRG1 = 2,
     JLRG2 =3,
-    BMWE65 =4
-
+    BMWE65 =4,
+    GENERIC = 5
 };
 
 enum ChargeControl
@@ -442,7 +465,8 @@ enum vehicles
     vBMW_E39 = 5,
     vVAG = 6,
     vSUBARU = 7,
-    vBMW_E31 = 8
+    vBMW_E31 = 8,
+    vSEVEN = 9
 };
 
 enum _potmodes

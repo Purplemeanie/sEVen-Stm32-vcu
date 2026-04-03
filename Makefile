@@ -28,10 +28,10 @@ OBJCOPY		= $(PREFIX)-objcopy
 OBJDUMP		= $(PREFIX)-objdump
 MKDIR_P     = mkdir -p
 TERMINAL_DEBUG ?= 0
-CFLAGS		= -Os -Wall -Wextra -Ilibopeninv/include -Iinclude/ -Ilibopencm3/include \
+CFLAGS		= -Os -Wall -Wextra -Ilibopeninv/include -Iinclude/ -Ilibopencm3/include -IlibBDC668/include -IlibCTi4/include \
               -fno-common -fno-builtin -pedantic -DSTM32F1 -DMAX_USER_MESSAGES=30 \
 				  -mcpu=cortex-m3 -mthumb -std=gnu99 -ffunction-sections -fdata-sections -ggdb3
-CPPFLAGS    = -Os -Wall -Wextra -Ilibopeninv/include -Iinclude/ -Ilibopencm3/include \
+CPPFLAGS    = -Os -Wall -Wextra -Ilibopeninv/include -Iinclude/ -Ilibopencm3/include -IlibBDC668/include -IlibCTi4/include \
               -fno-common -std=c++17 -pedantic -DSTM32F1 -DMAX_USER_MESSAGES=30  \
 				  -ffunction-sections -fdata-sections -fno-builtin -fno-rtti -fno-exceptions \
               -fno-unwind-tables -mcpu=cortex-m3 -mthumb -ggdb3
@@ -44,11 +44,14 @@ OBJSL		= $(BINARY).o hwinit.o stm32scheduler.o params.o terminal.o terminal_prj.
            chademo.o amperaheater.o amperacharger.o subaruvehicle.o iomatrix.o bmw_sbox.o NissanPDM.o teslaCharger.o extCharger.o vag_sbox.o \
            daisychainbms.o simpbms.o outlanderCharger.o Can_OBD2.o cansdo.o TeslaDCDC.o BMW_E31.o F30_Lever.o \
            CPC.o ElconCharger.o RearOutlanderinverter.o linbus.o VWheater.o JLR_G1.o JLR_G2.o Foccci.o digipot.o\
-		   OutlanderHeartBeat.o E65_Lever.o leafbms.o V_Classic.o kangoobms.o OutlanderCanHeater.o NissLeafMng.o
-           
+		   OutlanderHeartBeat.o E65_Lever.o leafbms.o V_Classic.o kangoobms.o OutlanderCanHeater.o NissLeafMng.o \
+		   bdc668_vcan.o BrusaBDC668_DCDC.o CTi4.o HelixCTi4Inverter.o EmusG1BMS.o sEVen.o
+
+CFLAGS += -DBUILD_DM=\"$(shell date +%m-%d)\"
+
 OBJS     = $(patsubst %.o,$(OUT_DIR)/%.o, $(OBJSL))
-vpath %.c src/ libopeninv/src/
-vpath %.cpp src/ libopeninv/src/
+vpath %.c src/ libopeninv/src/ libBDC668/src/ libCTi4/src/
+vpath %.cpp src/ libopeninv/src/ libBDC668/src/ libCTi4/src/
 
 OPENOCD_BASE	= /usr
 OPENOCD		= $(OPENOCD_BASE)/bin/openocd

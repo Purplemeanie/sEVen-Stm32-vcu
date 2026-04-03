@@ -53,3 +53,11 @@ Information on how to contribute to this open source project can be found [Contr
 
 # All hardware / software is tested in these vehicles before release. More vehicles with different configuration in progress to ensure as much testing as possible.
 Note: Only RELEASES are tested. Code in repository is to be treated as unproven and used as such
+
+# Building on a Mac
+
+Use the standard Arm embedded toolchain, not the brew toolchain
+brew install --cask gcc-arm-embedded
+
+Then create correct path
+export PATH="/Applications/ArmGNUToolchain/15.2.rel1/arm-none-eabi/bin:$PATH"
