@@ -4,3 +4,9 @@
 [submodule "libopeninv"]
 	path = libopeninv
 	url = https://github.com/jsphuebner/libopeninv.git
+[submodule "libBDC668"]
+	path = libBDC668
+	url = https://github.com/Purplemeanie/libBDC668.git
+[submodule "libCTi4"]
+	path = libCTi4
+	url = https://github.com/Purplemeanie/libCTi4.git
