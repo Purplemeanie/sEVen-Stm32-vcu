@@ -7,3 +7,6 @@
 [submodule "libCTi4"]
 	path = libCTi4
 	url = https://github.com/Purplemeanie/libCTi4.git
+[submodule "libopeninv"]
+	path = libopeninv
+	url = https://github.com/Purplemeanie/libopeninv.git
