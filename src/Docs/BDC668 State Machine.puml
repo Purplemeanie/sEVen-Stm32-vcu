@@ -1,0 +1,64 @@
+@startuml
+hide empty description
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+
+title BDC668 Driver State Machine
+
+skinparam state {
+  FontName Helvetica Neue
+  FontSize 14
+  BorderColor #5B21B6
+  BackgroundColor #EDE9FE
+  ArrowColor #16A34A
+  StartColor #4C1D95
+  EndColor #4C1D95
+  BorderThickness 2
+  RoundCorner 20
+}
+
+' PurpleMeanie themed states
+' Action determines state transitions
+state OFF
+state INIT
+state READY
+' state LS_PRECHARGING
+state HS_PRECHARGING
+state PRECHARGED
+state PRECHARGE_FAIL
+state OPERATIONAL
+state SHUTDOWN
+state EMERGENCY_SHUTDOWN
+state ERROR
+
+ERROR : **FAULT**
+PRECHARGE_FAIL : Precharge timeout
+PRECHARGED : WAIT 250ms
+
+[*] --> OFF
+OFF -down-> INIT : action = get_ready
+INIT -down-> READY : state_actual = ready
+READY -down-> HS_PRECHARGING : action = precharge_hs
+HS_PRECHARGING -down-> PRECHARGED : uhs = target
+HS_PRECHARGING --> PRECHARGE_FAIL : timeout
+PRECHARGED -down-> OPERATIONAL : action = run
+OPERATIONAL -down-> SHUTDOWN : action = shutdown
+OPERATIONAL --> EMERGENCY_SHUTDOWN : action = emergency_shutdown
+
+' Into Error transitions
+INIT --> ERROR : bdc6698_error
+READY --> ERROR : bdc6698_error
+HS_PRECHARGING --> ERROR : bdc6698_error
+PRECHARGED --> ERROR : bdc6698_error
+OPERATIONAL  --> ERROR : bdc6698_error
+
+' Exit Shutdown transitions
+SHUTDOWN --> OFF : timeout ||\naction = shutdown
+
+' Exit Emergency Shutdown transitions
+EMERGENCY_SHUTDOWN --> OFF : action = reset
+
+ERROR --> OFF : action = reset
+
+
+@enduml

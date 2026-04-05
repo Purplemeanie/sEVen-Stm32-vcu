@@ -1,0 +1,52 @@
+@startuml
+hide empty description
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+
+title Main Seven State Machine
+
+skinparam state {
+  FontName Helvetica Neue
+  FontSize 14
+  BorderColor #5B21B6
+  BackgroundColor #EDE9FE
+  ArrowColor #16A34A
+  StartColor #4C1D95
+  EndColor #4C1D95
+  BorderThickness 2
+  RoundCorner 20
+}
+
+' PurpleMeanie themed states
+' Action determines state transitions
+state OFF
+state IGNITION
+state LS_PRECHARGING
+state HS_PRECHARGING
+state RUN
+state SHUTDOWN
+state ERROR
+
+ERROR : **FAULT**
+
+[*] --> OFF
+OFF --> IGNITION : T15
+IGNITION --> LS_PRECHARGING : Start_Stop
+LS_PRECHARGING --> HS_PRECHARGING : LS precharge complete
+HS_PRECHARGING --> RUN : HS precharge complete
+
+' Transitions to OFF
+IGNITION --> OFF : !T15
+SHUTDOWN --> OFF : Shutdown complete
+ERROR --> OFF : !Error && !T15
+
+' Transitions to SHUTDOWN
+LS_PRECHARGING --> SHUTDOWN : LS Precharge timeout ||\n!T15 || Error ||\nEmergency stop || Start_Stop
+HS_PRECHARGING --> SHUTDOWN : HS Precharge timeout ||\n!T15 || Error ||\nEmergency stop || Start_Stop
+RUN --> SHUTDOWN : !T15 || Error ||\nEmergency stop || Start_Stop
+
+SHUTDOWN --> ERROR : Shutdown Complete && Error
+
+SHUTDOWN --> IGNITION : T15 && !Error && !Emergency stop
+
+@enduml

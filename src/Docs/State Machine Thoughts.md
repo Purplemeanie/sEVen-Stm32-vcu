@@ -8,11 +8,27 @@
     MOD_IGNITION :
         if any_errors --> MOD_ERROR
 
-    MOD_PRECHARGE :
-        if any_errors --> MOD_SHUTDOWN
+    MOD_LS_PRECHARGE :
+        if any_errors 
+          ls_precharge_timeout ||
+          vehicle !ready ||
+          start_stop 
+            --> MOD_SHUTDOWN
+
+    MOD_HS_PRECHARGE :
+        if any_errors ||
+          hs_precharge_timeout ||
+          vehicle !ready ||
+          start_stop 
+          --> MOD_SHUTDOWN 
 
     MOD_RUN : 
-        if any_errors --> MOD_SHUTDOWN
+        if any_errors ||
+          inverter_status() != RUNNING ||
+          tdcdc_status() != RUNNING ||
+          vehicle !ready ||
+          start_stop 
+            --> MOD_SHUTDOWN
 
     MOD_SHUTDOWN :
         if any_errors --> MOD_ERROR
@@ -39,17 +55,17 @@
 
 ### Precharge Timing Sequence
 
-| OPMode    | Precharge State    | Duration | Next State         |
-|-----------|--------------------|----------|--------------------|
-| OFF       | ALL_OPEN           |          | NEG_CLOSED         |
-| IGNITION  | ALL_OPEN           |          | NEG_CLOSED         |
-| PRECHARGE | ALL_OPEN           |          | NEG_CLOSED         |
-| PRECHARGE | NEG_CLOSED         | 250ms    | NEG_AND_PRE_CLOSED |
+| OPMode    | Precharge State    | Duration                   | Next State         |
+|-----------|--------------------|----------------------------|--------------------|
+| OFF       | ALL_OPEN           |                            | NEG_CLOSED         |
+| IGNITION  | ALL_OPEN           |                            | NEG_CLOSED         |
+| PRECHARGE | ALL_OPEN           |                            | NEG_CLOSED         |
+| PRECHARGE | NEG_CLOSED         | 250ms                      | NEG_AND_PRE_CLOSED |
 | PRECHARGE | NEG_AND_PRE_CLOSED | WAIT FOR SET POINT + 250ms | ALL_CLOSED         |
-| PRECHARGE | ALL_CLOSED         | 250ms    | NEG_AND_POS_CLOSED |
-| PRECHARGE | NEG_AND_POS_CLOSED |          | RUN                |
-| RUN       | NEG_AND_POS_CLOSED | XXX      | SHUTDOWN           |
-| SHUTDOWN  | NEG_AND_POS_CLOSED | TDCDC+INV Standby      | ALL_OPEN           |
+| PRECHARGE | ALL_CLOSED         | 250ms                      | NEG_AND_POS_CLOSED |
+| PRECHARGE | NEG_AND_POS_CLOSED |                            | RUN                |
+| RUN       | NEG_AND_POS_CLOSED | XXX                        | SHUTDOWN           |
+| SHUTDOWN  | NEG_AND_POS_CLOSED | TDCDC+INV Standby          | ALL_OPEN           |
 
 ```c    
 #define NEG_CLOSED_WAIT_MS         250
@@ -116,12 +132,44 @@ void set_contactors(bool contactors[3])
 
 ## TractionDCDC ➜ Task10Ms
 
+Thinking that BDC668 driver has it's own state machine.
+
+Also probably worth having a pattern where we keep state and last_state. So when we enter a new state we set whatever timers we want at entry. The other option is to set timers at the point we determine we need to transition to a new state... _BUT_ make sure all timers are set with #defines. That means we can't set the timer to a different value depending on how we enter a state.
+
+| State     | Precharge State    | Duration                   | Next State         |
+|-----------|--------------------|----------------------------|--------------------|
+| OFF       | ALL_OPEN           |                            | NEG_CLOSED         |
+
+
 ```c
-        case MOD_OFF :
-        case MOD_IGNITION :
-        case MOD_PRECHARGE :
-        case MOD_RUN :
-        case MOD_SHUTDOWN :
-        case MOD_ERROR :
+enum Commands
+{
+    Enable
+    Run
+    Shutdown
+    EmergencyShutdown
+    Disable
+}
+enum Status
+{
+    case MOD_OFF :
+    case MOD_IGNITION :
+    case MOD_PRECHARGE :
+    case MOD_RUN :
+    case MOD_SHUTDOWN :
+    case MOD_ERROR :
+}
+
+switch(mode)
+    case OFF:
+    case INIT:
+    case READY:
+    // case LS_PRECHARGING: // Not used
+    case HS_PRECHARGING:
+    case PRECHARGED:
+    case RUNNING:
+    case SHUTDOWN:
+    case EMERGENCY_SHUTDOWN:
+    case ERROR:
 ```
 

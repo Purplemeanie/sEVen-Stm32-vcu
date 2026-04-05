@@ -537,7 +537,7 @@ static void Ms10Task(void)
 
     // Shouldn't this be after we've decided on any mode transitions?  
     // If we switch to modes here, then the charge mode code won't run until the next 10ms tick?
-    if (Param::GetInt(Param::opmode) == MOD_RUN) //!!!THROTTLE CODE HERE//
+    if (opmode == MOD_RUN) //!!!THROTTLE CODE HERE//
     {
         torquePercent = utils::ProcessThrottle(ABS(previousSpeed)); //run the throttle reading and checks and then generate Potnom
 
